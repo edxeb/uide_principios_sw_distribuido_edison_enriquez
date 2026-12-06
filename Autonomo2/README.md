@@ -469,6 +469,14 @@ classDiagram
     UdpClient ..> UdpServer : UDP / JSON
 ```
 
+
+### Diagrama UML en formato PNG
+
+El diagrama también se encuentra disponible en formato PNG para su consulta o descarga.
+
+[Ver diagrama UML](docs/uml-principal.png)
+
+
 ## 9. Pruebas de funcionamiento
 
 Se realizaron pruebas locales en Windows y pruebas de comunicación entre dos máquinas virtuales.
