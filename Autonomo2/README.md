@@ -53,6 +53,8 @@ Ambas implementaciones utilizan JSON como formato de intercambio de información
 Autonomo2/
 ├── data/
 │   └── characters.json
+├── docs/
+│   └── uml-principal.png
 ├── img/
 │   ├── darth_vader.jpg
 │   ├── defeat.jpg
