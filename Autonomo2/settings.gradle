@@ -1,0 +1,3 @@
+rootProject.name = 'Autonomo2'
+
+include 'tcp', 'udp'

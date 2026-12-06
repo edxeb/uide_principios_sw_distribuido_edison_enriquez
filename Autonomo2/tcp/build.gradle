@@ -1,0 +1,27 @@
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation 'org.json:json:20240303'
+}
+
+application {
+    mainClass = 'client.Client'
+}
+
+tasks.register('runServer', JavaExec) {
+    group = 'application'
+    description = 'Ejecuta el servidor TCP'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'server.Server'
+    workingDir = rootProject.projectDir
+}
+
+tasks.register('runClient', JavaExec) {
+    group = 'application'
+    description = 'Ejecuta el cliente TCP'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'client.Client'
+    workingDir = rootProject.projectDir
+}

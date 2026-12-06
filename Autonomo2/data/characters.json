@@ -1,0 +1,98 @@
+
+[
+    {
+        "id": "shrek",
+        "name": "Shrek",
+        "aliases": [
+            "Shrek",
+            "Sherk",
+            "Ogro",
+            "Ogro verde"
+        ],
+        "image": "shrek.jpg",
+        "phrases": [
+            "Los ogros son como las cebollas.",
+            "Mejor fuera que dentro.",
+            "¿Qué hacen en mi pantano?",
+            "Los ogros tienen capas."
+        ]
+    },
+    {
+        "id": "pennywise",
+        "name": "Pennywise",
+        "aliases": [
+            "Pennywise",
+            "Penywise",
+            "Penny",
+            "It",
+            "Eso",
+            "Payaso",
+            "Payaso Pennywise"
+        ],
+        "image": "pennywise.jpg",
+        "phrases": [
+            "Todos flotamos aquí abajo.",
+            "Hola, Georgie.",
+            "¿Quieres un globo?",
+            "El miedo te hace más sabroso."
+        ]
+    },
+    {
+        "id": "jack_sparrow",
+        "name": "Jack Sparrow",
+        "aliases": [
+            "Jack Sparrow",
+            "Jack",
+            "Sparrow",
+            "Capitán Jack",
+            "Capitán Sparrow",
+            "Capitán Jack Sparrow"
+        ],
+        "image": "jack_sparrow.jpg",
+        "phrases": [
+            "¿Por qué se acabó el ron?",
+            "No todos los tesoros son de plata y oro.",
+            "Este es el día que siempre recordarán.",
+            "Soy el capitán Jack Sparrow."
+        ]
+    },
+    {
+        "id": "spiderman",
+        "name": "Spider-Man",
+        "aliases": [
+            "Spider-Man",
+            "Spiderman",
+            "Spider Man",
+            "Spidey",
+            "Hombre Araña",
+            "Peter Parker",
+            "Peter"
+        ],
+        "image": "spiderman.jpg",
+        "phrases": [
+            "Soy tu amigable vecino Spider-Man.",
+            "No me quiero ir, señor Stark.",
+            "Tengo que proteger a las personas que quiero.",
+            "Mis telarañas son mi mejor herramienta."
+        ]
+    },
+    {
+        "id": "darth_vader",
+        "name": "Darth Vader",
+        "aliases": [
+            "Darth Vader",
+            "Darth",
+            "Vader",
+            "Dark Vader",
+            "Anakin Skywalker",
+            "Anakin"
+        ],
+        "image": "darth_vader.jpg",
+        "phrases": [
+            "Me resulta perturbadora tu falta de fe.",
+            "La Fuerza es poderosa en este.",
+            "Me has fallado por última vez, almirante.",
+            "No, yo soy tu padre."
+        ]
+    }
+]
