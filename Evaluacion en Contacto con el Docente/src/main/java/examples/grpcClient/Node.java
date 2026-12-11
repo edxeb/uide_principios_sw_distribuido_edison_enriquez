@@ -3,119 +3,173 @@ package example.grpcclient;
 import io.grpc.Server;
 import io.grpc.ServerBuilder;
 import io.grpc.ServerMethodDefinition;
+
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.concurrent.TimeUnit;
 
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.ServerSocket;
-import java.net.Socket;
-import java.util.ArrayList;
-/**
- * Server that manages startup/shutdown of the `Node`.
- */
 public class Node {
-  static private Server server;
-  int port;
 
-  ServerSocket serv = null;
-  InputStream in = null;
-  OutputStream out = null;
-  Socket clientSocket = null;
+    private Server server;
+    private final int port;
+    private final String nodeName;
 
-  net.Network network = null;
-
-  Node(int port) {
-    this.port = port;
-    this.network = new net.proto.Network();
-  }
-
-  private void start() throws IOException {
-    /* The port on which the server should run */
-    // Here we are adding the different services that a client can call
-    ArrayList<String> services = new ArrayList<>();
-    server = ServerBuilder.forPort(port)
-        .addService(new EchoImpl())
-        .addService(new JokeImpl())
-        .addService(new RegistryAnswerImpl(services)).build().start();
-
-    for (var service : server.getServices()) {
-      // returns the services that are available from this node
-      for (ServerMethodDefinition<?, ?> method : service.getMethods()) {
-        services.add(method.getMethodDescriptor().getFullMethodName());
-        System.out.println(method.getMethodDescriptor().getFullMethodName());
-      }
+    public Node(int port, String nodeName) {
+        this.port = port;
+        this.nodeName = nodeName;
     }
 
-    System.out.println("Server running ...");
-    Runtime.getRuntime().addShutdownHook(new Thread() {
-      @Override
-      public void run() {
-        // Use stderr here since the logger may have been reset by its JVM shutdown
-        // hook.
-        System.err.println("*** shutting down gRPC server since JVM is shutting down");
-        try {
-          Node.this.stop();
-        } catch (InterruptedException e) {
-          e.printStackTrace(System.err);
+    private void start() throws IOException {
+
+        ArrayList<String> services = new ArrayList<>();
+
+        server = ServerBuilder.forPort(port)
+            .addService(new EchoImpl())
+            .addService(new JokeImpl())
+            .addService(new RockPaperScissorsImpl())
+            .addService(new RegistryAnswerImpl(services))
+            .build()
+            .start();
+
+        System.out.println();
+        System.out.println("========================================");
+        System.out.println("          SERVIDOR gRPC");
+        System.out.println("========================================");
+        System.out.println("Nodo: " + nodeName);
+        System.out.println("Puerto: " + port);
+        System.out.println("----------------------------------------");
+        System.out.println("Servicios disponibles:");
+
+        for (var service : server.getServices()) {
+
+            for (ServerMethodDefinition<?, ?> method
+                    : service.getMethods()) {
+
+                String serviceName =
+                    method.getMethodDescriptor().getFullMethodName();
+
+                services.add(serviceName);
+
+                System.out.println(" - " + serviceName);
+            }
         }
-        System.err.println("*** server shut down");
-      }
-    });
-  }
 
-  private void stop() throws InterruptedException {
-    if (server != null) {
-      server.shutdown().awaitTermination(30, TimeUnit.SECONDS);
-    }
-  }
+        System.out.println("----------------------------------------");
+        System.out.println("Servidor activo. Esperando solicitudes.");
+        System.out.println("========================================");
 
-  /**
-   * Await termination on the main thread since the grpc library uses daemon
-   * threads.
-   */
-  private void blockUntilShutdown() throws InterruptedException {
-    if (server != null) {
-      server.awaitTermination();
-    }
-  }
+        Runtime.getRuntime().addShutdownHook(
+            new Thread(() -> {
 
-  /**
-   * Main launches the server from the command line.
-   */
-  public static void main(String[] args) throws IOException, InterruptedException {
-    if (args.length != 6) {
-      System.out.println("Expected arguments: <regAddr(string)> <regPort(int)> <nodeAddr(string)> <nodePort(int)> <name(String)> <registerOn(bool)>");
-      System.exit(1);
-    }
-    int regPort = 9003;
-    int nodePort = 9099;
-    try {
-      regPort = Integer.parseInt(args[1]);
-      nodePort = Integer.parseInt(args[3]);
-    } catch (NumberFormatException nfe) {
-      System.out.println("[Port] must be an integer");
-      System.exit(2);
-    }
-    final Node server = new Node(nodePort);
-    System.out.println(args[0]);
-    System.out.println(args[1]);
-    System.out.println(args[2]);
-    System.out.println(args[3]);
+                System.out.println("\nDeteniendo servidor...");
 
-    System.out.println(args[4]);
+                try {
+                    stop();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
 
-    // Comment the next 2 lines for your local client server development (Activity 2 task 1, you need this part again for Task 2)
-    if (args[5].equals("true")) { // since I am too lazy to convert it to bool
-
-      Register regThread = new Register(args[0], regPort, args[2], nodePort, args[4]);
-      regThread.start();
+                System.out.println("Servidor detenido.");
+            })
+        );
     }
 
-    
-    server.start();
+    private void stop() throws InterruptedException {
 
-    server.blockUntilShutdown();
-  }
+        if (server != null) {
 
+            server.shutdown();
+
+            if (!server.awaitTermination(5, TimeUnit.SECONDS)) {
+                server.shutdownNow();
+            }
+        }
+    }
+
+    private void blockUntilShutdown()
+            throws InterruptedException {
+
+        if (server != null) {
+            server.awaitTermination();
+        }
+    }
+
+    public static void main(String[] args) {
+
+        if (args.length != 6) {
+
+            System.err.println(
+                "Argumentos esperados: "
+                + "registryHost registryPort serviceHost "
+                + "servicePort nodeName regOn"
+            );
+
+            return;
+        }
+
+        try {
+
+            String registryHost = args[0];
+            int registryPort = Integer.parseInt(args[1]);
+
+            String serviceHost = args[2];
+            int servicePort = Integer.parseInt(args[3]);
+
+            String nodeName = args[4];
+            boolean registryEnabled =
+                Boolean.parseBoolean(args[5]);
+
+            if (servicePort < 1 || servicePort > 65535
+                    || registryPort < 1 || registryPort > 65535) {
+
+                System.err.println("Puerto fuera del rango valido.");
+                return;
+            }
+
+            Node node = new Node(servicePort, nodeName);
+
+            node.start();
+
+            System.out.println(
+                "Direccion anunciada: "
+                + serviceHost + ":" + servicePort
+            );
+
+            System.out.println(
+                "Registry: "
+                + (registryEnabled ? "ACTIVADO" : "DESACTIVADO")
+            );
+
+            if (registryEnabled) {
+
+                Register register = new Register(
+                    registryHost,
+                    registryPort,
+                    serviceHost,
+                    servicePort,
+                    nodeName
+                );
+
+                register.start();
+            }
+
+            node.blockUntilShutdown();
+
+        } catch (NumberFormatException e) {
+
+            System.err.println("Los puertos deben ser numericos.");
+
+        } catch (IOException e) {
+
+            System.err.println(
+                "No se pudo iniciar el servidor: " + e.getMessage()
+            );
+
+        } catch (InterruptedException e) {
+
+            Thread.currentThread().interrupt();
+
+            System.err.println("Servidor interrumpido.");
+        }
+    }
 }
