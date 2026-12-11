@@ -1,0 +1,31 @@
+# Gradle
+.gradle/
+build/
+out/
+
+# Archivos compilados
+*.class
+
+# Registros de ejecución
+*.log
+
+# Archivos del sistema operativo
+.DS_Store
+Thumbs.db
+Desktop.ini
+__MACOSX/
+
+# Configuración local del IDE
+.vscode/
+.idea/
+*.iml
+
+# Archivos temporales
+*.tmp
+*.bak
+
+# Bibliotecas necesarias
+!lib/Registry.jar
+
+# Gradle Wrapper
+!gradle/wrapper/gradle-wrapper.jar

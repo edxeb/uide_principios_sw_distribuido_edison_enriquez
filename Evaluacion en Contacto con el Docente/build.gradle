@@ -1,0 +1,162 @@
+plugins {
+    id 'java'
+    id 'com.google.protobuf' version '0.8.19'
+}
+
+description = 'Sistema Distribuido de Gestion de Tareas mediante gRPC'
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+// Dependencias del proyecto
+dependencies {
+    implementation files('lib/Registry.jar')
+
+    implementation 'org.json:json:20200518'
+    implementation 'com.google.protobuf:protobuf-java:3.13.0'
+
+    implementation 'io.grpc:grpc-netty-shaded:1.33.1'
+    implementation 'io.grpc:grpc-protobuf:1.33.1'
+    implementation 'io.grpc:grpc-stub:1.33.1'
+
+    compileOnly 'org.apache.tomcat:annotations-api:6.0.53'
+}
+
+// Configuracion de Protocol Buffers y gRPC
+protobuf {
+    protoc {
+        artifact = 'com.google.protobuf:protoc:3.13.0'
+    }
+
+    plugins {
+        grpc {
+            artifact = 'io.grpc:protoc-gen-grpc-java:1.33.1'
+        }
+    }
+
+    generateProtoTasks {
+        all()*.plugins {
+            grpc {}
+        }
+    }
+}
+
+// Directorios de codigo generado
+sourceSets {
+    main {
+        java {
+            srcDirs 'build/generated/source/proto/main/grpc'
+            srcDirs 'build/generated/source/proto/main/java'
+        }
+    }
+}
+
+// Codificacion de archivos Java
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+// Configuracion del Registry
+def registryHost = project.findProperty('registryHost') ?: 'localhost'
+def protobufPort = project.findProperty('protobufPort') ?: '9000'
+def jsonPort = project.findProperty('jsonPort') ?: '9001'
+def grpcPort = project.findProperty('grpcPort') ?: '9002'
+
+// Configuracion del nodo de servicios
+def serviceHost = project.findProperty('serviceHost') ?: 'localhost'
+def servicePort = project.findProperty('servicePort') ?: '8000'
+def nodeName = project.findProperty('nodeName') ?: 'test'
+
+// Configuracion del cliente
+def message = project.findProperty('message') ?: 'Hello you'
+
+// Activacion del Registry
+def regOn = project.findProperty('regOn') ?: 'false'
+
+// Ejecucion del Registry
+tasks.register('runRegistry', JavaExec) {
+    group = 'registry'
+    description = 'Ejecutar el servidor de registro'
+
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'registry.Server'
+
+    args protobufPort
+    args jsonPort
+    args grpcPort
+}
+
+// Compatibilidad con el comando original
+tasks.register('runRegistryServer') {
+    group = 'registry'
+    description = 'Comando original del servidor de registro'
+
+    dependsOn 'runRegistry'
+}
+
+// Ejecucion del nodo de servicios
+tasks.register('runNode', JavaExec) {
+    group = 'application'
+    description = 'Ejecutar el nodo de servicios gRPC'
+
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'example.grpcclient.Node'
+
+    args registryHost
+    args grpcPort
+    args serviceHost
+    args servicePort
+    args nodeName
+    args regOn
+}
+
+// Ejecucion del cliente
+tasks.register('runClient', JavaExec) {
+    group = 'application'
+    description = 'Ejecutar el cliente gRPC'
+
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'example.grpcclient.EchoClient'
+
+    standardInput = System.in
+
+    args serviceHost
+    args servicePort
+    args registryHost
+    args grpcPort
+    args message
+    args regOn
+}
+
+// Ejemplo original de descubrimiento
+tasks.register('runDiscovery', JavaExec) {
+    group = 'registry'
+    description = 'Ejecutar ejemplo de descubrimiento'
+
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'test.DiscoveryServers'
+}
+
+// Ejemplo original de registro JSON
+tasks.register('testJsonRegistration', JavaExec) {
+    group = 'registry'
+    description = 'Ejecutar ejemplo de registro JSON'
+
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'test.TestJson'
+}
+
+// Ejemplo original de registro Protobuf
+tasks.register('testProtobufRegistration', JavaExec) {
+    group = 'registry'
+    description = 'Ejecutar ejemplo de registro Protobuf'
+
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'test.TestProtobuf'
+}
