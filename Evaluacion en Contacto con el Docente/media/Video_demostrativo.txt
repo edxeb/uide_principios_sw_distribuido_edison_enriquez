@@ -1,0 +1,6 @@
+Sistema Distribuido de Gestión de Tareas (SDGT)
+
+Autor: Edison Fabricio Enríquez Bolaños
+
+Video demostrativo:
+https://youtu.be/4H2D6i4_PQA
