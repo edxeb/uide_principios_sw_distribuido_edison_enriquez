@@ -369,12 +369,39 @@ Este escenario complementario se validó en dos máquinas virtuales de VirtualBo
 | Linux Mint 22.3 | `192.168.56.101` | TaskServer2 | 8000 |
 | Linux Mint 22.3 | `192.168.56.101` | TaskServer3 | 8001 |
 
-Las IP corresponden al entorno utilizado en la demostración; deben sustituirse si cambia la configuración de red. Comprobar las direcciones con `ipconfig` en Windows e `ip -br addr` en Linux. Permitir conexiones TCP entre los equipos únicamente en los puertos necesarios; no desactivar los firewalls. Los nodos deben anunciar una IP accesible desde Registry y cliente, no `localhost`.
+### Adaptación a otros equipos (importante)
 
-En el entorno de prueba se habilitaron los puertos de Windows con esta regla (PowerShell como administrador, una sola vez):
+**Las direcciones IP del diagrama y de la tabla anterior son ejemplos reales del entorno de pruebas, no requisitos del sistema.** No es necesario utilizar las mismas direcciones, distribuciones Linux ni VirtualBox. También es posible evaluar las tres tareas en un único equipo siguiendo los apartados 6 y 7, sin cambiar ninguna IP.
+
+Para ejecutar el escenario de varios equipos:
+
+1. Conectar los equipos a una red privada común y comprobar que pueden comunicarse. En VirtualBox se puede utilizar un adaptador Host-Only adicional y conservar el adaptador que proporciona Internet.
+2. Identificar la IPv4 de la interfaz compartida mediante `ipconfig` en Windows e `ip -br addr` en Linux. No utilizar la IP pública ni `localhost` para anunciar nodos remotos.
+3. Sustituir los valores de ejemplo de las variables en los comandos de este apartado por las IP de los equipos propios. `IP_WINDOWS` representa el equipo que aloja Registry y TaskStore; `IP_NODO` representa el equipo que ejecuta cada TaskServer. Si ambos componentes centrales están en equipos distintos, indicar la dirección de cada uno en `-PregistryHost` y `-PstoreHost` respectivamente.
+4. Verificar que los puertos estén libres y permitir el tráfico TCP necesario en los firewalls: 9002 y 9100 hacia el equipo central; 8000 y, donde corresponda, 8001 hacia los nodos. Registry debe poder consultar los nodos y el cliente debe poder acceder directamente a ellos. No desactivar los firewalls ni abrir puertos en el router hacia Internet.
+5. Iniciar Registry y TaskStore, después los TaskServers y finalmente el cliente. Si las direcciones cambian, detener los componentes afectados, actualizar los parámetros y volver a iniciarlos.
+
+**No se debe modificar ningún archivo Java ni `.proto` para cambiar las IP.** El archivo `build.gradle`, situado en la raíz de la carpeta de la evaluación, recibe los parámetros mediante `project.findProperty(...)` y los transmite a los programas Java. Las opciones se detallan en el apartado 8.5.
+
+Ejemplo de regla de firewall en Windows (PowerShell como administrador, una sola vez). Cambiar la IP local y la subred por las del entorno propio antes de ejecutarla:
 
 ```powershell
-New-NetFirewallRule -DisplayName "SDGT - Registry y TaskStore" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 9002,9100 -LocalAddress 192.168.56.1 -RemoteAddress 192.168.56.0/24 -Profile Any
+$IP_WINDOWS = "192.168.56.1"
+$SUBRED = "192.168.56.0/24"
+New-NetFirewallRule -DisplayName "SDGT - Registry y TaskStore" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 9002,9100 -LocalAddress $IP_WINDOWS -RemoteAddress $SUBRED -Profile Any
+```
+
+Si el firewall de Linux está activo, permitir también las conexiones hacia los puertos de sus TaskServers desde el equipo del Registry y el cliente. Comprobar desde cada Linux que los dos servicios centrales están accesibles después de iniciarlos en Windows (ajustar la IP):
+
+```bash
+IP_WINDOWS="192.168.56.1"
+for port in 9002 9100; do
+    if timeout 5 bash -c "echo > /dev/tcp/$IP_WINDOWS/$port"; then
+        echo "Puerto $port: ACCESIBLE"
+    else
+        echo "Puerto $port: NO ACCESIBLE"
+    fi
+done
 ```
 
 ### 8.1. Windows — Registry y TaskStore
@@ -393,32 +420,41 @@ Terminal TaskStore:
 
 ### 8.2. Ubuntu — TaskServer1
 
-En la carpeta del proyecto clonado:
+En la carpeta del proyecto clonado, sustituir las dos IP de ejemplo por las correspondientes a los equipos propios:
 
 ```bash
-./gradlew runNode -PregOn=true -PnodeName=TaskServer1 -PserviceHost=192.168.56.102 -PservicePort=8000 -PregistryHost=192.168.56.1 -PgrpcPort=9002 -PstoreHost=192.168.56.1 -PstorePort=9100 --console=plain
+IP_WINDOWS="192.168.56.1"
+IP_NODO="192.168.56.102"
+./gradlew runNode -PregOn=true -PnodeName=TaskServer1 "-PserviceHost=$IP_NODO" -PservicePort=8000 "-PregistryHost=$IP_WINDOWS" -PgrpcPort=9002 "-PstoreHost=$IP_WINDOWS" -PstorePort=9100 --console=plain
 ```
 
 ### 8.3. Linux Mint — TaskServer2 y TaskServer3
 
+Abrir dos terminales en la carpeta del proyecto. Ajustar las variables en ambas; los dos nodos comparten IP, pero deben tener puertos distintos.
+
 Terminal 1:
 
 ```bash
-./gradlew runNode -PregOn=true -PnodeName=TaskServer2 -PserviceHost=192.168.56.101 -PservicePort=8000 -PregistryHost=192.168.56.1 -PgrpcPort=9002 -PstoreHost=192.168.56.1 -PstorePort=9100 --console=plain
+IP_WINDOWS="192.168.56.1"
+IP_NODO="192.168.56.101"
+./gradlew runNode -PregOn=true -PnodeName=TaskServer2 "-PserviceHost=$IP_NODO" -PservicePort=8000 "-PregistryHost=$IP_WINDOWS" -PgrpcPort=9002 "-PstoreHost=$IP_WINDOWS" -PstorePort=9100 --console=plain
 ```
 
 Terminal 2:
 
 ```bash
-./gradlew runNode -PregOn=true -PnodeName=TaskServer3 -PserviceHost=192.168.56.101 -PservicePort=8001 -PregistryHost=192.168.56.1 -PgrpcPort=9002 -PstoreHost=192.168.56.1 -PstorePort=9100 --console=plain
+IP_WINDOWS="192.168.56.1"
+IP_NODO="192.168.56.101"
+./gradlew runNode -PregOn=true -PnodeName=TaskServer3 "-PserviceHost=$IP_NODO" -PservicePort=8001 "-PregistryHost=$IP_WINDOWS" -PgrpcPort=9002 "-PstoreHost=$IP_WINDOWS" -PstorePort=9100 --console=plain
 ```
 
 ### 8.4. Windows — Cliente distribuido
 
-Cuando los tres nodos estén registrados:
+Cuando los tres nodos estén registrados, ajustar la IP del Registry a la del equipo que lo aloja:
 
 ```powershell
-.\gradlew.bat runClient "-PregOn=true" "-PregistryHost=192.168.56.1" "-PgrpcPort=9002" --console=plain
+$IP_WINDOWS = "192.168.56.1"
+.\gradlew.bat runClient "-PregOn=true" "-PregistryHost=$IP_WINDOWS" "-PgrpcPort=9002" --console=plain
 ```
 
 Con los tres nodos activos, el orden observado por dirección y puerto fue TaskServer2, TaskServer3 y TaskServer1. Para seleccionar Ubuntu manualmente, elegir TaskServer1 (`192.168.56.102:8000`), no un número fijo sin revisar el menú. La opción Round-Robin es la que sigue al último nodo. Se realizaron seis consultas y se comprobó la secuencia `2 → 3 → 1 → 2 → 3 → 1`. Al interrumpir Ubuntu, el cliente recuperó una operación de creación mediante TaskServer2 en Linux Mint tras detectar `DEADLINE_EXCEEDED`.
@@ -438,6 +474,33 @@ Con los tres nodos activos, el orden observado por dirección y puerto fue TaskS
 | `-PstorePort` | `9100` | Puerto de TaskStore. |
 
 En PowerShell, encerrar entre comillas los argumentos `-P...` que contengan direcciones IP para evitar su interpretación como argumentos separados. En Bash se pueden utilizar como aparecen en los comandos anteriores. Las propiedades de Gradle distinguen mayúsculas y minúsculas.
+
+### 8.6. Ubicación de la configuración en el código (referencia)
+
+En `build.gradle`, las secciones de configuración del Registry, del nodo de servicios y del almacenamiento compartido contienen los valores predeterminados:
+
+```groovy
+def registryHost = project.findProperty('registryHost') ?: 'localhost'
+def grpcPort = project.findProperty('grpcPort') ?: '9002'
+def serviceHost = project.findProperty('serviceHost') ?: 'localhost'
+def servicePort = project.findProperty('servicePort') ?: '8000'
+def nodeName = project.findProperty('nodeName') ?: 'test'
+def storeHost = project.findProperty('storeHost') ?: registryHost
+def storePort = project.findProperty('storePort') ?: '9100'
+```
+
+Estas líneas son una referencia para localizar la configuración existente, no un bloque que deba añadirse o reemplazarse. Se recomienda conservar los valores predeterminados para que las pruebas locales sigan funcionando en cualquier equipo. Las opciones `-P` de los comandos tienen prioridad sobre dichos valores.
+
+| Archivo | Uso de los parámetros |
+|---|---|
+| `build.gradle` | Lee las propiedades y pasa los argumentos a `runRegistry`, `runTaskStore`, `runNode` y `runClient`. |
+| `src/main/java/examples/grpcClient/Node.java` | Recibe la dirección anunciada, el puerto del nodo y las conexiones a Registry y TaskStore. |
+| `src/main/java/examples/grpcClient/Register.java` | Utiliza la dirección del Registry y anuncia la dirección y el puerto del nodo. |
+| `src/main/java/examples/grpcClient/SharedTaskManagerImpl.java` | Conecta con TaskStore utilizando la dirección y el puerto recibidos. |
+| `src/main/java/examples/grpcClient/DistributedClient.java` | Se conecta al Registry indicado; descubre las direcciones de los TaskServers dinámicamente. |
+| `src/main/java/examples/grpcClient/EchoClient.java` y `AutoClient.java` | Utilizan la dirección y el puerto del servidor directo en modo local. |
+
+Si se decide modificar los puertos, usar los mismos valores en el proceso que escucha, los procesos que se conectan y las reglas del firewall. No es necesario editar el código fuente ni recompilar por un cambio de IP: basta con ajustar los argumentos y reiniciar los procesos correspondientes.
 
 ## 9. Resultados y verificación
 
