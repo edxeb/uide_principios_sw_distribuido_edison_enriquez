@@ -15,10 +15,13 @@ import java.util.concurrent.TimeUnit;
 public class EchoClient {
 
     private final EchoGrpc.EchoBlockingStub echoStub;
+
     private final JokeGrpc.JokeBlockingStub jokeStub;
 
     private final RockPaperScissorsGrpc
         .RockPaperScissorsBlockingStub gameStub;
+
+    private final WeatherGrpc.WeatherBlockingStub weatherStub;
 
     private final Scanner scanner;
 
@@ -27,13 +30,19 @@ public class EchoClient {
         this.scanner = scanner;
 
         echoStub = EchoGrpc.newBlockingStub(channel);
+
         jokeStub = JokeGrpc.newBlockingStub(channel);
 
         gameStub =
             RockPaperScissorsGrpc.newBlockingStub(channel);
+
+        weatherStub = WeatherGrpc.newBlockingStub(channel);
     }
 
-    // Servicio Echo
+    // ==================================================
+    // SERVICIO ECHO
+    // ==================================================
+
     private void echo(String message) {
 
         ClientRequest request = ClientRequest.newBuilder()
@@ -49,7 +58,10 @@ public class EchoClient {
         );
     }
 
-    // Consultar chistes
+    // ==================================================
+    // SERVICIO JOKE
+    // ==================================================
+
     private void getJokes(int number) {
 
         JokeReq request = JokeReq.newBuilder()
@@ -63,11 +75,11 @@ public class EchoClient {
         System.out.println("\nChistes recibidos:");
 
         for (String joke : response.getJokeList()) {
+
             System.out.println(" - " + joke);
         }
     }
 
-    // Agregar un chiste
     private void setJoke(String joke) {
 
         JokeSetReq request = JokeSetReq.newBuilder()
@@ -85,7 +97,10 @@ public class EchoClient {
         );
     }
 
-    // Jugar piedra, papel o tijera
+    // ==================================================
+    // SERVICIO ROCK PAPER SCISSORS
+    // ==================================================
+
     private void playGame() {
 
         System.out.println();
@@ -105,21 +120,14 @@ public class EchoClient {
             3
         );
 
-        PlayReq.Played move;
+        PlayReq.Played move = switch (option) {
 
-        switch (option) {
+            case 1 -> PlayReq.Played.ROCK;
 
-            case 1:
-                move = PlayReq.Played.ROCK;
-                break;
+            case 2 -> PlayReq.Played.PAPER;
 
-            case 2:
-                move = PlayReq.Played.PAPER;
-                break;
-
-            default:
-                move = PlayReq.Played.SCISSORS;
-        }
+            default -> PlayReq.Played.SCISSORS;
+        };
 
         PlayReq request = PlayReq.newBuilder()
             .setName(name)
@@ -132,8 +140,8 @@ public class EchoClient {
 
         if (response.getIsSuccess()) {
 
-            System.out.println();
-            System.out.println("Resultado de la partida:");
+            System.out.println("\nResultado de la partida:");
+
             System.out.println(response.getMessage());
 
         } else {
@@ -144,7 +152,6 @@ public class EchoClient {
         }
     }
 
-    // Consultar clasificacion
     private void showLeaderboard() {
 
         LeaderboardRes response = gameStub
@@ -167,7 +174,10 @@ public class EchoClient {
 
         if (response.getLeaderboardCount() == 0) {
 
-            System.out.println("No existen partidas registradas.");
+            System.out.println(
+                "No existen partidas registradas."
+            );
+
             return;
         }
 
@@ -196,7 +206,144 @@ public class EchoClient {
         }
     }
 
-    // Validacion de numeros
+    // ==================================================
+    // SERVICIO WEATHER
+    // ==================================================
+
+    private void weatherByCity() {
+
+        String city = readText("Nombre de la ciudad: ");
+
+        WeatherCityRequest request =
+            WeatherCityRequest.newBuilder()
+                .setCityName(city)
+                .build();
+
+        WeatherResponse response = weatherStub
+            .withDeadlineAfter(12, TimeUnit.SECONDS)
+            .inCity(request);
+
+        System.out.println("\nCiudad: " + city);
+
+        showWeatherResponse(response);
+    }
+
+    private void weatherByCoordinates() {
+
+        double latitude = readDouble(
+            "Latitud (-90 a 90): ",
+            -90,
+            90
+        );
+
+        double longitude = readDouble(
+            "Longitud (-180 a 180): ",
+            -180,
+            180
+        );
+
+        WeatherCoordinateRequest request =
+            WeatherCoordinateRequest.newBuilder()
+                .setLatitude(latitude)
+                .setLongitude(longitude)
+                .build();
+
+        WeatherResponse response = weatherStub
+            .withDeadlineAfter(12, TimeUnit.SECONDS)
+            .atCoordinates(request);
+
+        System.out.println(
+            "\nCoordenadas: "
+            + latitude + ", " + longitude
+        );
+
+        showWeatherResponse(response);
+    }
+
+    private void listCities() {
+
+        CitiesResponse response = weatherStub
+            .withDeadlineAfter(5, TimeUnit.SECONDS)
+            .listCities(Empty.getDefaultInstance());
+
+        if (!response.getIsSuccess()) {
+
+            System.out.println(
+                "Error: " + response.getError()
+            );
+
+            return;
+        }
+
+        System.out.println();
+        System.out.println("========================================");
+        System.out.println("         CIUDADES DISPONIBLES");
+        System.out.println("========================================");
+
+        int index = 1;
+
+        for (String city : response.getCityNameList()) {
+
+            System.out.println(index++ + ". " + city);
+        }
+    }
+
+    private void showWeatherResponse(WeatherResponse response) {
+
+        if (!response.getIsSuccess()) {
+
+            System.out.println(
+                "Error meteorologico: " + response.getError()
+            );
+
+            return;
+        }
+
+        double fahrenheit = response.getCurrentTemp();
+
+        double celsius = (fahrenheit - 32) * 5.0 / 9.0;
+
+        System.out.println("========================================");
+        System.out.println("         INFORMACION METEOROLOGICA");
+        System.out.println("========================================");
+
+        System.out.printf(
+            "Temperatura actual: %.2f F / %.2f C%n",
+            fahrenheit,
+            celsius
+        );
+
+        System.out.println(
+            "Condiciones: " + response.getCurrentConditions()
+        );
+
+        System.out.println("\nPronostico de temperaturas maximas:");
+
+        for (int i = 0; i < response.getDailyHighsCount(); i++) {
+
+            double maximumF = response.getDailyHighs(i);
+
+            double maximumC = (maximumF - 32) * 5.0 / 9.0;
+
+            String day = i == 0 ? "Hoy" : "Dia +" + i;
+
+            System.out.printf(
+                "%-8s %.2f F / %.2f C%n",
+                day,
+                maximumF,
+                maximumC
+            );
+        }
+
+        System.out.println("----------------------------------------");
+        System.out.println("Fuente meteorologica: Open-Meteo");
+        System.out.println("========================================");
+    }
+
+    // ==================================================
+    // VALIDACION DE ENTRADAS
+    // ==================================================
+
     private int readInt(String message, int min, int max) {
 
         while (true) {
@@ -204,6 +351,7 @@ public class EchoClient {
             System.out.print(message);
 
             if (!scanner.hasNextLine()) {
+
                 throw new IllegalStateException(
                     "Entrada finalizada."
                 );
@@ -216,6 +364,7 @@ public class EchoClient {
                 int value = Integer.parseInt(input);
 
                 if (value >= min && value <= max) {
+
                     return value;
                 }
 
@@ -233,7 +382,51 @@ public class EchoClient {
         }
     }
 
-    // Validacion de texto
+    private double readDouble(
+            String message,
+            double min,
+            double max) {
+
+        while (true) {
+
+            System.out.print(message);
+
+            if (!scanner.hasNextLine()) {
+
+                throw new IllegalStateException(
+                    "Entrada finalizada."
+                );
+            }
+
+            String input = scanner.nextLine()
+                .trim()
+                .replace(',', '.');
+
+            try {
+
+                double value = Double.parseDouble(input);
+
+                if (Double.isFinite(value)
+                        && value >= min
+                        && value <= max) {
+
+                    return value;
+                }
+
+                System.out.println(
+                    "Valor fuera del rango permitido: "
+                    + min + " a " + max
+                );
+
+            } catch (NumberFormatException e) {
+
+                System.out.println(
+                    "Entrada invalida. Ingresa un valor numerico."
+                );
+            }
+        }
+    }
+
     private String readText(String message) {
 
         while (true) {
@@ -241,6 +434,7 @@ public class EchoClient {
             System.out.print(message);
 
             if (!scanner.hasNextLine()) {
+
                 throw new IllegalStateException(
                     "Entrada finalizada."
                 );
@@ -249,6 +443,7 @@ public class EchoClient {
             String value = scanner.nextLine().trim();
 
             if (!value.isEmpty()) {
+
                 return value;
             }
 
@@ -258,7 +453,10 @@ public class EchoClient {
         }
     }
 
-    // Menu principal
+    // ==================================================
+    // MENU PRINCIPAL
+    // ==================================================
+
     private void showMenu() {
 
         while (true) {
@@ -272,18 +470,22 @@ public class EchoClient {
             System.out.println("3. Joke - Agregar chiste");
             System.out.println("4. RockPaperScissors - Jugar");
             System.out.println("5. RockPaperScissors - Clasificacion");
+            System.out.println("6. Weather - Consultar por ciudad");
+            System.out.println("7. Weather - Consultar coordenadas");
+            System.out.println("8. Weather - Listar ciudades");
             System.out.println("0. Salir");
             System.out.println("========================================");
 
             int option = readInt(
                 "Selecciona una opcion: ",
                 0,
-                5
+                8
             );
 
             if (option == 0) {
 
                 System.out.println("Cliente finalizado.");
+
                 return;
             }
 
@@ -291,38 +493,35 @@ public class EchoClient {
 
                 switch (option) {
 
-                    case 1:
-                        echo(
-                            readText("Ingresa un mensaje: ")
-                        );
-                        break;
+                    case 1 -> echo(
+                        readText("Ingresa un mensaje: ")
+                    );
 
-                    case 2:
-                        getJokes(
-                            readInt(
-                                "Cantidad de chistes: ",
-                                1,
-                                100
-                            )
-                        );
-                        break;
+                    case 2 -> getJokes(
+                        readInt(
+                            "Cantidad de chistes: ",
+                            1,
+                            100
+                        )
+                    );
 
-                    case 3:
-                        setJoke(
-                            readText("Ingresa un chiste: ")
-                        );
-                        break;
+                    case 3 -> setJoke(
+                        readText("Ingresa un chiste: ")
+                    );
 
-                    case 4:
-                        playGame();
-                        break;
+                    case 4 -> playGame();
 
-                    case 5:
-                        showLeaderboard();
-                        break;
+                    case 5 -> showLeaderboard();
 
-                    default:
-                        System.out.println("Opcion invalida.");
+                    case 6 -> weatherByCity();
+
+                    case 7 -> weatherByCoordinates();
+
+                    case 8 -> listCities();
+
+                    default -> System.out.println(
+                        "Opcion invalida."
+                    );
                 }
 
             } catch (StatusRuntimeException e) {
@@ -338,6 +537,10 @@ public class EchoClient {
             }
         }
     }
+
+    // ==================================================
+    // EJECUCION DEL CLIENTE
+    // ==================================================
 
     public static void main(String[] args) {
 
@@ -355,6 +558,7 @@ public class EchoClient {
         try (Scanner scanner = new Scanner(System.in)) {
 
             String host = args[0];
+
             int port = Integer.parseInt(args[1]);
 
             boolean registryEnabled =
@@ -363,6 +567,7 @@ public class EchoClient {
             if (port < 1 || port > 65535) {
 
                 System.err.println("Puerto invalido.");
+
                 return;
             }
 
@@ -395,7 +600,9 @@ public class EchoClient {
 
         } catch (NumberFormatException e) {
 
-            System.err.println("El puerto debe ser numerico.");
+            System.err.println(
+                "El puerto debe ser numerico."
+            );
 
         } catch (IllegalStateException e) {
 

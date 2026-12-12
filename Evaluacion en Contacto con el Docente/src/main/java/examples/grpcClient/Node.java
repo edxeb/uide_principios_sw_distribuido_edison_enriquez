@@ -15,6 +15,7 @@ public class Node {
     private final String nodeName;
 
     public Node(int port, String nodeName) {
+
         this.port = port;
         this.nodeName = nodeName;
     }
@@ -27,6 +28,7 @@ public class Node {
             .addService(new EchoImpl())
             .addService(new JokeImpl())
             .addService(new RockPaperScissorsImpl())
+            .addService(new WeatherImpl())
             .addService(new RegistryAnswerImpl(services))
             .build()
             .start();
@@ -64,8 +66,11 @@ public class Node {
                 System.out.println("\nDeteniendo servidor...");
 
                 try {
+
                     stop();
+
                 } catch (InterruptedException e) {
+
                     Thread.currentThread().interrupt();
                 }
 
@@ -81,6 +86,7 @@ public class Node {
             server.shutdown();
 
             if (!server.awaitTermination(5, TimeUnit.SECONDS)) {
+
                 server.shutdownNow();
             }
         }
@@ -90,6 +96,7 @@ public class Node {
             throws InterruptedException {
 
         if (server != null) {
+
             server.awaitTermination();
         }
     }
@@ -116,6 +123,7 @@ public class Node {
             int servicePort = Integer.parseInt(args[3]);
 
             String nodeName = args[4];
+
             boolean registryEnabled =
                 Boolean.parseBoolean(args[5]);
 
@@ -123,6 +131,7 @@ public class Node {
                     || registryPort < 1 || registryPort > 65535) {
 
                 System.err.println("Puerto fuera del rango valido.");
+
                 return;
             }
 
@@ -157,12 +166,15 @@ public class Node {
 
         } catch (NumberFormatException e) {
 
-            System.err.println("Los puertos deben ser numericos.");
+            System.err.println(
+                "Los puertos deben ser numericos."
+            );
 
         } catch (IOException e) {
 
             System.err.println(
-                "No se pudo iniciar el servidor: " + e.getMessage()
+                "No se pudo iniciar el servidor: "
+                + e.getMessage()
             );
 
         } catch (InterruptedException e) {

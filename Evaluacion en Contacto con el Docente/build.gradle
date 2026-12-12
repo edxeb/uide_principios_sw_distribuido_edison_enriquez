@@ -79,6 +79,9 @@ def message = project.findProperty('message') ?: 'Hello you'
 // Activacion del Registry
 def regOn = project.findProperty('regOn') ?: 'false'
 
+// Activacion del modo automatico
+def autoMode = project.findProperty('auto') ?: '0'
+
 // Ejecucion del Registry
 tasks.register('runRegistry', JavaExec) {
     group = 'registry'
@@ -116,13 +119,16 @@ tasks.register('runNode', JavaExec) {
     args regOn
 }
 
-// Ejecucion del cliente
+// Ejecucion del cliente interactivo o automatico
 tasks.register('runClient', JavaExec) {
     group = 'application'
     description = 'Ejecutar el cliente gRPC'
 
     classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'example.grpcclient.EchoClient'
+
+    mainClass = autoMode.toString() == '1'
+        ? 'example.grpcclient.AutoClient'
+        : 'example.grpcclient.EchoClient'
 
     standardInput = System.in
 
