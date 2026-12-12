@@ -11,12 +11,15 @@ import java.util.concurrent.TimeUnit;
 public class Node {
 
     private Server server;
+
     private final int port;
+
     private final String nodeName;
 
     public Node(int port, String nodeName) {
 
         this.port = port;
+
         this.nodeName = nodeName;
     }
 
@@ -25,17 +28,26 @@ public class Node {
         ArrayList<String> services = new ArrayList<>();
 
         server = ServerBuilder.forPort(port)
+
             .addService(new EchoImpl())
+
             .addService(new JokeImpl())
+
             .addService(new RockPaperScissorsImpl())
+
             .addService(new WeatherImpl())
+
+            .addService(new TaskManagerImpl())
+
             .addService(new RegistryAnswerImpl(services))
+
             .build()
+
             .start();
 
         System.out.println();
         System.out.println("========================================");
-        System.out.println("          SERVIDOR gRPC");
+        System.out.println("          SERVIDOR gRPC - SDGT");
         System.out.println("========================================");
         System.out.println("Nodo: " + nodeName);
         System.out.println("Puerto: " + port);
@@ -48,7 +60,8 @@ public class Node {
                     : service.getMethods()) {
 
                 String serviceName =
-                    method.getMethodDescriptor().getFullMethodName();
+                    method.getMethodDescriptor()
+                        .getFullMethodName();
 
                 services.add(serviceName);
 
@@ -61,6 +74,7 @@ public class Node {
         System.out.println("========================================");
 
         Runtime.getRuntime().addShutdownHook(
+
             new Thread(() -> {
 
                 System.out.println("\nDeteniendo servidor...");
@@ -117,9 +131,11 @@ public class Node {
         try {
 
             String registryHost = args[0];
+
             int registryPort = Integer.parseInt(args[1]);
 
             String serviceHost = args[2];
+
             int servicePort = Integer.parseInt(args[3]);
 
             String nodeName = args[4];
@@ -128,9 +144,12 @@ public class Node {
                 Boolean.parseBoolean(args[5]);
 
             if (servicePort < 1 || servicePort > 65535
-                    || registryPort < 1 || registryPort > 65535) {
+                    || registryPort < 1
+                    || registryPort > 65535) {
 
-                System.err.println("Puerto fuera del rango valido.");
+                System.err.println(
+                    "Puerto fuera del rango valido."
+                );
 
                 return;
             }
@@ -146,16 +165,23 @@ public class Node {
 
             System.out.println(
                 "Registry: "
-                + (registryEnabled ? "ACTIVADO" : "DESACTIVADO")
+                + (registryEnabled
+                    ? "ACTIVADO"
+                    : "DESACTIVADO")
             );
 
             if (registryEnabled) {
 
                 Register register = new Register(
+
                     registryHost,
+
                     registryPort,
+
                     serviceHost,
+
                     servicePort,
+
                     nodeName
                 );
 

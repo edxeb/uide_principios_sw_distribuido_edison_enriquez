@@ -1,0 +1,73 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "service";
+option java_outer_classname = "TaskManagerProto";
+
+package services;
+
+// Servicio de gestion de tareas
+service TaskManager {
+    rpc createTask (TaskCreateRequest) returns (TaskReply);
+    rpc getTask (TaskIdRequest) returns (TaskReply);
+    rpc listTasks (TaskListRequest) returns (TaskListReply);
+    rpc completeTask (TaskIdRequest) returns (TaskCompleteReply);
+}
+
+// Informacion de una tarea
+message TaskItem {
+    string id = 1;
+    string title = 2;
+    string description = 3;
+    bool completed = 4;
+    string createdAt = 5;
+    string completedAt = 6;
+}
+
+// Solicitud de creacion
+message TaskCreateRequest {
+    string requestId = 1;
+    string title = 2;
+    string description = 3;
+}
+
+// Solicitud mediante identificador
+message TaskIdRequest {
+    string id = 1;
+}
+
+// Filtros disponibles
+enum TaskFilter {
+    ALL = 0;
+    PENDING = 1;
+    COMPLETED = 2;
+}
+
+// Solicitud de listado
+message TaskListRequest {
+    TaskFilter filter = 1;
+}
+
+// Respuesta individual
+message TaskReply {
+    bool isSuccess = 1;
+    string error = 2;
+    TaskItem task = 3;
+}
+
+// Respuesta con multiples tareas
+message TaskListReply {
+    bool isSuccess = 1;
+    string error = 2;
+    repeated TaskItem tasks = 3;
+    int32 total = 4;
+}
+
+// Respuesta de finalizacion
+message TaskCompleteReply {
+    bool isSuccess = 1;
+    string error = 2;
+    string id = 3;
+    string message = 4;
+    string completedAt = 5;
+}

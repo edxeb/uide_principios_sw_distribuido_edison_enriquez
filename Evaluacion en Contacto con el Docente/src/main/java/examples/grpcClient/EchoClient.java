@@ -10,6 +10,7 @@ import io.grpc.StatusRuntimeException;
 import service.*;
 
 import java.util.Scanner;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 public class EchoClient {
@@ -23,7 +24,12 @@ public class EchoClient {
 
     private final WeatherGrpc.WeatherBlockingStub weatherStub;
 
+    private final TaskManagerGrpc
+        .TaskManagerBlockingStub taskStub;
+
     private final Scanner scanner;
+
+    private String lastTaskId = "";
 
     public EchoClient(Channel channel, Scanner scanner) {
 
@@ -37,6 +43,8 @@ public class EchoClient {
             RockPaperScissorsGrpc.newBlockingStub(channel);
 
         weatherStub = WeatherGrpc.newBlockingStub(channel);
+
+        taskStub = TaskManagerGrpc.newBlockingStub(channel);
     }
 
     // ==================================================
@@ -341,6 +349,339 @@ public class EchoClient {
     }
 
     // ==================================================
+    // SERVICIO TASK MANAGER
+    // ==================================================
+
+    private void createTask() {
+
+        System.out.println();
+        System.out.println("========================================");
+        System.out.println("            CREAR TAREA");
+        System.out.println("========================================");
+
+        String title = readText(
+            "Titulo: ",
+            100
+        );
+
+        String description = readText(
+            "Descripcion: ",
+            500
+        );
+
+        String requestId = UUID.randomUUID().toString();
+
+        TaskCreateRequest request =
+            TaskCreateRequest.newBuilder()
+                .setRequestId(requestId)
+                .setTitle(title)
+                .setDescription(description)
+                .build();
+
+        TaskReply response = taskStub
+            .withDeadlineAfter(5, TimeUnit.SECONDS)
+            .createTask(request);
+
+        if (!response.getIsSuccess()) {
+
+            System.out.println(
+                "Error: " + response.getError()
+            );
+
+            return;
+        }
+
+        lastTaskId = response.getTask().getId();
+
+        System.out.println(
+            "\nTarea creada correctamente."
+        );
+
+        showTask(response.getTask());
+    }
+
+    private void getTask() {
+
+        System.out.println();
+        System.out.println("========================================");
+        System.out.println("           CONSULTAR TAREA");
+        System.out.println("========================================");
+
+        String id = readTaskId();
+
+        TaskIdRequest request =
+            TaskIdRequest.newBuilder()
+                .setId(id)
+                .build();
+
+        TaskReply response = taskStub
+            .withDeadlineAfter(5, TimeUnit.SECONDS)
+            .getTask(request);
+
+        if (!response.getIsSuccess()) {
+
+            System.out.println(
+                "Error: " + response.getError()
+            );
+
+            return;
+        }
+
+        lastTaskId = response.getTask().getId();
+
+        showTask(response.getTask());
+    }
+
+    private void listTasks() {
+
+        System.out.println();
+        System.out.println("========================================");
+        System.out.println("            LISTAR TAREAS");
+        System.out.println("========================================");
+        System.out.println("1. Todas las tareas");
+        System.out.println("2. Tareas pendientes");
+        System.out.println("3. Tareas completadas");
+
+        int option = readInt(
+            "Selecciona el filtro: ",
+            1,
+            3
+        );
+
+        TaskFilter filter = switch (option) {
+
+            case 1 -> TaskFilter.ALL;
+
+            case 2 -> TaskFilter.PENDING;
+
+            default -> TaskFilter.COMPLETED;
+        };
+
+        TaskListRequest request =
+            TaskListRequest.newBuilder()
+                .setFilter(filter)
+                .build();
+
+        TaskListReply response = taskStub
+            .withDeadlineAfter(5, TimeUnit.SECONDS)
+            .listTasks(request);
+
+        if (!response.getIsSuccess()) {
+
+            System.out.println(
+                "Error: " + response.getError()
+            );
+
+            return;
+        }
+
+        System.out.println();
+        System.out.println("========================================");
+        System.out.println("           LISTADO DE TAREAS");
+        System.out.println("========================================");
+
+        System.out.println(
+            "Filtro: " + switch (filter) {
+
+                case ALL -> "TODAS";
+
+                case PENDING -> "PENDIENTES";
+
+                case COMPLETED -> "COMPLETADAS";
+
+                default -> "DESCONOCIDO";
+            }
+        );
+
+        System.out.println(
+            "Total de tareas: " + response.getTotal()
+        );
+
+        if (response.getTasksCount() == 0) {
+
+            System.out.println(
+                "No existen tareas para el filtro seleccionado."
+            );
+
+            return;
+        }
+
+        int index = 1;
+
+        for (TaskItem task : response.getTasksList()) {
+
+            System.out.println("----------------------------------------");
+
+            System.out.println(
+                "Tarea " + index++
+            );
+
+            System.out.println(
+                "ID: " + task.getId()
+            );
+
+            System.out.println(
+                "Titulo: " + task.getTitle()
+            );
+
+            System.out.println(
+                "Estado: "
+                + (task.getCompleted()
+                    ? "COMPLETADA"
+                    : "PENDIENTE")
+            );
+        }
+
+        System.out.println("========================================");
+    }
+
+    private void completeTask() {
+
+        System.out.println();
+        System.out.println("========================================");
+        System.out.println("           COMPLETAR TAREA");
+        System.out.println("========================================");
+
+        String id = readTaskId();
+
+        TaskIdRequest request =
+            TaskIdRequest.newBuilder()
+                .setId(id)
+                .build();
+
+        TaskCompleteReply response = taskStub
+            .withDeadlineAfter(5, TimeUnit.SECONDS)
+            .completeTask(request);
+
+        if (!response.getIsSuccess()) {
+
+            System.out.println(
+                "Error: " + response.getError()
+            );
+
+            return;
+        }
+
+        lastTaskId = response.getId();
+
+        System.out.println();
+
+        System.out.println(
+            response.getMessage()
+        );
+
+        System.out.println(
+            "ID: " + response.getId()
+        );
+
+        System.out.println(
+            "Estado: COMPLETADA"
+        );
+
+        System.out.println(
+            "Fecha de finalizacion UTC: "
+            + response.getCompletedAt()
+        );
+    }
+
+    private void showTask(TaskItem task) {
+
+        System.out.println("----------------------------------------");
+
+        System.out.println(
+            "ID: " + task.getId()
+        );
+
+        System.out.println(
+            "Titulo: " + task.getTitle()
+        );
+
+        System.out.println(
+            "Descripcion: " + task.getDescription()
+        );
+
+        System.out.println(
+            "Estado: "
+            + (task.getCompleted()
+                ? "COMPLETADA"
+                : "PENDIENTE")
+        );
+
+        System.out.println(
+            "Fecha de creacion UTC: "
+            + task.getCreatedAt()
+        );
+
+        if (task.getCompleted()) {
+
+            System.out.println(
+                "Fecha de finalizacion UTC: "
+                + task.getCompletedAt()
+            );
+        }
+
+        System.out.println("----------------------------------------");
+    }
+
+    // Permite reutilizar el ultimo identificador
+    private String readTaskId() {
+
+        while (true) {
+
+            if (!lastTaskId.isEmpty()) {
+
+                System.out.println(
+                    "Ultima tarea: " + lastTaskId
+                );
+
+                System.out.print(
+                    "ID de tarea (Enter para usar la ultima): "
+                );
+
+            } else {
+
+                System.out.print(
+                    "ID de tarea: "
+                );
+            }
+
+            if (!scanner.hasNextLine()) {
+
+                throw new IllegalStateException(
+                    "Entrada finalizada."
+                );
+            }
+
+            String value = scanner.nextLine().trim();
+
+            if (value.isEmpty()
+                    && !lastTaskId.isEmpty()) {
+
+                return lastTaskId;
+            }
+
+            try {
+
+                String normalized =
+                    UUID.fromString(value).toString();
+
+                if (!normalized.equalsIgnoreCase(value)) {
+
+                    throw new IllegalArgumentException();
+                }
+
+                return normalized;
+
+            } catch (IllegalArgumentException e) {
+
+                System.out.println(
+                    "Identificador UUID invalido."
+                );
+            }
+        }
+    }
+
+    // ==================================================
     // VALIDACION DE ENTRADAS
     // ==================================================
 
@@ -429,6 +770,13 @@ public class EchoClient {
 
     private String readText(String message) {
 
+        return readText(message, Integer.MAX_VALUE);
+    }
+
+    private String readText(
+            String message,
+            int maxLength) {
+
         while (true) {
 
             System.out.print(message);
@@ -442,14 +790,26 @@ public class EchoClient {
 
             String value = scanner.nextLine().trim();
 
-            if (!value.isEmpty()) {
+            if (value.isEmpty()) {
 
-                return value;
+                System.out.println(
+                    "El campo no puede estar vacio."
+                );
+
+                continue;
             }
 
-            System.out.println(
-                "El campo no puede estar vacio."
-            );
+            if (value.length() > maxLength) {
+
+                System.out.println(
+                    "El campo admite un maximo de "
+                    + maxLength + " caracteres."
+                );
+
+                continue;
+            }
+
+            return value;
         }
     }
 
@@ -463,8 +823,9 @@ public class EchoClient {
 
             System.out.println();
             System.out.println("========================================");
-            System.out.println("     CLIENTE DE SERVICIOS gRPC");
+            System.out.println("         CLIENTE gRPC - SDGT");
             System.out.println("========================================");
+
             System.out.println("1. Echo - Enviar mensaje");
             System.out.println("2. Joke - Consultar chistes");
             System.out.println("3. Joke - Agregar chiste");
@@ -473,13 +834,24 @@ public class EchoClient {
             System.out.println("6. Weather - Consultar por ciudad");
             System.out.println("7. Weather - Consultar coordenadas");
             System.out.println("8. Weather - Listar ciudades");
+
+            System.out.println("----------------------------------------");
+            System.out.println("         GESTION DE TAREAS");
+            System.out.println("----------------------------------------");
+
+            System.out.println("9. TaskManager - Crear tarea");
+            System.out.println("10. TaskManager - Consultar tarea");
+            System.out.println("11. TaskManager - Listar tareas");
+            System.out.println("12. TaskManager - Completar tarea");
+
+            System.out.println("----------------------------------------");
             System.out.println("0. Salir");
             System.out.println("========================================");
 
             int option = readInt(
                 "Selecciona una opcion: ",
                 0,
-                8
+                12
             );
 
             if (option == 0) {
@@ -518,6 +890,14 @@ public class EchoClient {
                     case 7 -> weatherByCoordinates();
 
                     case 8 -> listCities();
+
+                    case 9 -> createTask();
+
+                    case 10 -> getTask();
+
+                    case 11 -> listTasks();
+
+                    case 12 -> completeTask();
 
                     default -> System.out.println(
                         "Opcion invalida."
