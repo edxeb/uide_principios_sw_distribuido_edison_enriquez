@@ -1,5 +1,6 @@
 package example.grpcclient;
 
+import io.grpc.BindableService;
 import io.grpc.Server;
 import io.grpc.ServerBuilder;
 import io.grpc.ServerMethodDefinition;
@@ -16,34 +17,83 @@ public class Node {
 
     private final String nodeName;
 
-    public Node(int port, String nodeName) {
+    private final boolean registryEnabled;
+
+    private final String storeHost;
+
+    private final int storePort;
+
+    private SharedTaskManagerImpl sharedTaskManager;
+
+    public Node(
+            int port,
+            String nodeName,
+            boolean registryEnabled,
+            String storeHost,
+            int storePort) {
 
         this.port = port;
 
         this.nodeName = nodeName;
+
+        this.registryEnabled = registryEnabled;
+
+        this.storeHost = storeHost;
+
+        this.storePort = storePort;
     }
 
     private void start() throws IOException {
 
         ArrayList<String> services = new ArrayList<>();
 
-        server = ServerBuilder.forPort(port)
+        BindableService taskManager;
 
-            .addService(new EchoImpl())
+        // Seleccionar almacenamiento segun el modo
+        if (registryEnabled) {
 
-            .addService(new JokeImpl())
+            sharedTaskManager = new SharedTaskManagerImpl(
+                storeHost,
+                storePort,
+                nodeName
+            );
 
-            .addService(new RockPaperScissorsImpl())
+            taskManager = sharedTaskManager;
 
-            .addService(new WeatherImpl())
+        } else {
 
-            .addService(new TaskManagerImpl())
+            taskManager = new TaskManagerImpl();
+        }
 
-            .addService(new RegistryAnswerImpl(services))
+        try {
 
-            .build()
+            server = ServerBuilder.forPort(port)
 
-            .start();
+                .addService(new EchoImpl())
+
+                .addService(new JokeImpl())
+
+                .addService(new RockPaperScissorsImpl())
+
+                .addService(new WeatherImpl())
+
+                .addService(taskManager)
+
+                .addService(new RegistryAnswerImpl(services))
+
+                .build()
+
+                .start();
+
+        } catch (IOException | RuntimeException e) {
+
+            if (sharedTaskManager != null) {
+
+                sharedTaskManager.close();
+            }
+
+            throw e;
+        }
 
         System.out.println();
         System.out.println("========================================");
@@ -51,6 +101,25 @@ public class Node {
         System.out.println("========================================");
         System.out.println("Nodo: " + nodeName);
         System.out.println("Puerto: " + port);
+
+        System.out.println(
+            "Modo: "
+            + (registryEnabled ? "DISTRIBUIDO" : "LOCAL")
+        );
+
+        System.out.println(
+            "Almacenamiento: "
+            + (registryEnabled ? "COMPARTIDO" : "LOCAL")
+        );
+
+        if (registryEnabled) {
+
+            System.out.println(
+                "TaskStore: "
+                + storeHost + ":" + storePort
+            );
+        }
+
         System.out.println("----------------------------------------");
         System.out.println("Servicios disponibles:");
 
@@ -74,10 +143,11 @@ public class Node {
         System.out.println("========================================");
 
         Runtime.getRuntime().addShutdownHook(
-
             new Thread(() -> {
 
-                System.out.println("\nDeteniendo servidor...");
+                System.out.println(
+                    "\nDeteniendo servidor..."
+                );
 
                 try {
 
@@ -95,13 +165,24 @@ public class Node {
 
     private void stop() throws InterruptedException {
 
-        if (server != null) {
+        try {
 
-            server.shutdown();
+            if (server != null) {
 
-            if (!server.awaitTermination(5, TimeUnit.SECONDS)) {
+                server.shutdown();
 
-                server.shutdownNow();
+                if (!server.awaitTermination(
+                        5, TimeUnit.SECONDS)) {
+
+                    server.shutdownNow();
+                }
+            }
+
+        } finally {
+
+            if (sharedTaskManager != null) {
+
+                sharedTaskManager.close();
             }
         }
     }
@@ -117,12 +198,13 @@ public class Node {
 
     public static void main(String[] args) {
 
-        if (args.length != 6) {
+        if (args.length != 6 && args.length != 8) {
 
             System.err.println(
                 "Argumentos esperados: "
                 + "registryHost registryPort serviceHost "
-                + "servicePort nodeName regOn"
+                + "servicePort nodeName regOn "
+                + "[storeHost storePort]"
             );
 
             return;
@@ -132,20 +214,30 @@ public class Node {
 
             String registryHost = args[0];
 
-            int registryPort = Integer.parseInt(args[1]);
+            int registryPort =
+                Integer.parseInt(args[1]);
 
             String serviceHost = args[2];
 
-            int servicePort = Integer.parseInt(args[3]);
+            int servicePort =
+                Integer.parseInt(args[3]);
 
             String nodeName = args[4];
 
             boolean registryEnabled =
                 Boolean.parseBoolean(args[5]);
 
+            String storeHost = args.length == 8
+                ? args[6]
+                : registryHost;
+
+            int storePort = args.length == 8
+                ? Integer.parseInt(args[7])
+                : 9100;
+
             if (servicePort < 1 || servicePort > 65535
-                    || registryPort < 1
-                    || registryPort > 65535) {
+                    || registryPort < 1 || registryPort > 65535
+                    || storePort < 1 || storePort > 65535) {
 
                 System.err.println(
                     "Puerto fuera del rango valido."
@@ -154,7 +246,13 @@ public class Node {
                 return;
             }
 
-            Node node = new Node(servicePort, nodeName);
+            Node node = new Node(
+                servicePort,
+                nodeName,
+                registryEnabled,
+                storeHost,
+                storePort
+            );
 
             node.start();
 
@@ -173,15 +271,10 @@ public class Node {
             if (registryEnabled) {
 
                 Register register = new Register(
-
                     registryHost,
-
                     registryPort,
-
                     serviceHost,
-
                     servicePort,
-
                     nodeName
                 );
 

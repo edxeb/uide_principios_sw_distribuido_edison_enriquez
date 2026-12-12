@@ -29,3 +29,5 @@ __MACOSX/
 
 # Gradle Wrapper
 !gradle/wrapper/gradle-wrapper.jar
+# Archivos temporales del Registry
+*.lck

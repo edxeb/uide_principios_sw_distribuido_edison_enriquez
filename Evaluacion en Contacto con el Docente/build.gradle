@@ -73,6 +73,10 @@ def serviceHost = project.findProperty('serviceHost') ?: 'localhost'
 def servicePort = project.findProperty('servicePort') ?: '8000'
 def nodeName = project.findProperty('nodeName') ?: 'test'
 
+// Configuracion del almacenamiento compartido
+def storeHost = project.findProperty('storeHost') ?: registryHost
+def storePort = project.findProperty('storePort') ?: '9100'
+
 // Configuracion del cliente
 def message = project.findProperty('message') ?: 'Hello you'
 
@@ -82,16 +86,30 @@ def regOn = project.findProperty('regOn') ?: 'false'
 // Activacion del modo automatico
 def autoMode = project.findProperty('auto') ?: '0'
 
+// Seleccion del tipo de cliente
+def clientMainClass
+
+if (autoMode.toString() == '1') {
+
+    clientMainClass = 'example.grpcclient.AutoClient'
+
+} else if (regOn.toString().toBoolean()) {
+
+    clientMainClass = 'example.grpcclient.DistributedClient'
+
+} else {
+
+    clientMainClass = 'example.grpcclient.EchoClient'
+}
+
 // Ejecucion del Registry
 tasks.register('runRegistry', JavaExec) {
     group = 'registry'
     description = 'Ejecutar el servidor de registro'
 
     classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'registry.Server'
+    mainClass = 'example.grpcclient.ResilientRegistryServer'
 
-    args protobufPort
-    args jsonPort
     args grpcPort
 }
 
@@ -101,6 +119,17 @@ tasks.register('runRegistryServer') {
     description = 'Comando original del servidor de registro'
 
     dependsOn 'runRegistry'
+}
+
+// Ejecucion del almacenamiento compartido
+tasks.register('runTaskStore', JavaExec) {
+    group = 'application'
+    description = 'Ejecutar almacenamiento compartido de tareas'
+
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'example.grpcclient.TaskStoreServer'
+
+    args storePort
 }
 
 // Ejecucion del nodo de servicios
@@ -117,18 +146,17 @@ tasks.register('runNode', JavaExec) {
     args servicePort
     args nodeName
     args regOn
+    args storeHost
+    args storePort
 }
 
-// Ejecucion del cliente interactivo o automatico
+// Ejecucion del cliente
 tasks.register('runClient', JavaExec) {
     group = 'application'
-    description = 'Ejecutar el cliente gRPC'
+    description = 'Ejecutar cliente local, automatico o distribuido'
 
     classpath = sourceSets.main.runtimeClasspath
-
-    mainClass = autoMode.toString() == '1'
-        ? 'example.grpcclient.AutoClient'
-        : 'example.grpcclient.EchoClient'
+    mainClass = clientMainClass
 
     standardInput = System.in
 
@@ -165,4 +193,17 @@ tasks.register('testProtobufRegistration', JavaExec) {
 
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'test.TestProtobuf'
+}
+
+// Registry original proporcionado por el profesor
+tasks.register('runRegistryLegacy', JavaExec) {
+    group = 'registry'
+    description = 'Ejecutar el Registry original'
+
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'registry.Server'
+
+    args protobufPort
+    args jsonPort
+    args grpcPort
 }
