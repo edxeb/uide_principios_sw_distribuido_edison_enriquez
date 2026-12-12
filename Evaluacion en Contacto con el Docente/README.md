@@ -11,7 +11,7 @@ El SDGT permite crear, consultar, listar y completar tareas mediante gRPC y Prot
 
 El sistema dispone de tres modos de ejecución: local interactivo, local automático y distribuido con Registry. La gestión distribuida de tareas utiliza un almacenamiento compartido para mantener el mismo estado entre los TaskServers.
 
-**Video demostrativo (screencast):** enlace pendiente de incorporar antes de la entrega.
+**Video demostrativo (screencast):** [Ver demostración del SDGT en YouTube](https://youtu.be/4H2D6i4_PQA)
 
 **Repositorio privado:** [Evaluación en Contacto con el Docente](https://github.com/edxeb/uide_principios_sw_distribuido_edison_enriquez/tree/main/Evaluacion%20en%20Contacto%20con%20el%20Docente). Versión funcional comprobada: `bda5c1d`.
 
